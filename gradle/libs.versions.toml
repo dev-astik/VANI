@@ -10,7 +10,7 @@ kotlin = "2.4.21"
 composeBom = "2026.02.01"
 navigationCompose = "2.9.0"
 room3ExternalAntlr = "3.0.3"
-litertlm = "0.18.0"
+litertlm = "0.20.1"
 
 
 [libraries]
