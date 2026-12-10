@@ -1,4 +1,3 @@
-
 package com.example.vani.overlay
 
 import android.annotation.SuppressLint
@@ -15,6 +14,7 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -31,9 +31,11 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.vani.commands.CommandProcessor
 import com.example.vani.commands.CommandResult
+import com.example.vani.recent.RecentCommandStore
 import com.example.vani.commands.PendingAction
 import com.example.vani.commands.ReplyOption
 import com.example.vani.commands.Speaker
+import com.example.vani.theme.ThemePrefs
 import com.example.vani.theme.VaniTheme
 import com.example.vani.commands.VaniLanguage
 
@@ -116,8 +118,12 @@ object OverlayManager {
             )
 
             setContent {
+                // Same theme as the app (moon/sun button), phone theme as fallback
+                val systemDark = isSystemInDarkTheme()
+                val dark = remember { ThemePrefs.load(app) ?: systemDark }
+
                 VaniTheme(
-                    darkTheme = isSystemInDarkTheme()
+                    darkTheme = dark
                 ) {
                     ListeningOverlay(
                         state = uiState,
@@ -410,6 +416,9 @@ object OverlayManager {
             "Command processing completed: ${result.message}"
         )
 
+        // Save what the user said so Home > Recent Commands shows it
+        RecentCommandStore.add(context, text)
+
         // Display and speak the result directly.
         showResult(
             context,
@@ -652,7 +661,10 @@ object OverlayManager {
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    // Overlay windows are NOT GPU-drawn by default; this makes the
+                    // waves, glow and shadows render on the GPU (main lag fix)
+                    WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.BOTTOM

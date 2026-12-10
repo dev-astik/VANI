@@ -41,12 +41,14 @@ import com.example.vani.ui.NotificationScreen
 import com.example.vani.ui.HomeScreen
 import com.example.vani.ui.SettingsScreen
 
+import com.example.vani.theme.ThemePrefs
 import com.example.vani.theme.VaniTheme
 import com.example.vani.components.BottomTab
 import com.example.vani.components.VaniBottomBar
 import com.example.vani.overlay.OverlayManager
 import com.example.vani.notifications.NotificationHelper
 import com.example.vani.notifications.NotificationStore
+import com.example.vani.recent.RecentCommandStore
 
 
 class MainActivity : ComponentActivity() {
@@ -56,14 +58,16 @@ class MainActivity : ComponentActivity() {
 
         // Load saved notifications and create the reminder channel
         NotificationStore.init(this)
+        RecentCommandStore.init(this)
         NotificationHelper.createChannels(this)
 
         setContent {
 
             val systemDark = isSystemInDarkTheme()
 
+            // Use the saved choice; follow the phone only if the user never picked one
             var isDark by rememberSaveable {
-                mutableStateOf(systemDark)
+                mutableStateOf(ThemePrefs.load(this@MainActivity) ?: systemDark)
             }
 
             DisposableEffect(isDark) {
@@ -93,6 +97,7 @@ class MainActivity : ComponentActivity() {
                 VaniApp(
                     onToggleTheme = {
                         isDark = !isDark
+                        ThemePrefs.save(this@MainActivity, isDark)
                     }
                 )
             }
@@ -250,6 +255,9 @@ fun VaniApp(onToggleTheme: () -> Unit) {
             VaniBottomBar(
 
                 selected = selectedTab,
+
+                // red dot on the Notifications tab
+                hasUnread = NotificationStore.items.any { !it.read },
 
                 onSelect = {
                     navigateTo(it.route())

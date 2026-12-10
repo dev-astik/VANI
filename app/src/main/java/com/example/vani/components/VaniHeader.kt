@@ -24,11 +24,12 @@ import com.example.vani.theme.VaniTheme
 
 /**
  * Shared top header: VANI logo + title on the left, [actions] icons on the right.
- * Reused by Commands, History and Settings screens.
+ * Reused by Commands and Notifications screens.
  */
 @Composable
 fun VaniHeader(
     modifier: Modifier = Modifier,
+    subtitle: String = "Voice Controller",
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val c = VaniTheme.colors
@@ -49,8 +50,8 @@ fun VaniHeader(
         }
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("VANI", color = c.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text("Voice Controller", color = c.textSecondary, fontSize = 12.sp)
+            Text("VANI", color = c.textPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(subtitle, color = c.textSecondary, fontSize = 12.sp)
         }
         actions()
     }

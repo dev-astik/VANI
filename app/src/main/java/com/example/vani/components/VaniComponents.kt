@@ -1,5 +1,6 @@
 package com.example.vani.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -11,14 +12,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
@@ -27,9 +29,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -79,16 +84,20 @@ fun IconTile(
 enum class BottomTab(val label: String, val icon: ImageVector) {
     Home("Home", Icons.Filled.Home),
     Commands("Commands", Icons.AutoMirrored.Filled.List),
-    Notification("Notification", Icons.Filled.Notifications),
+    Notification("Notifications", Icons.Filled.Notifications),
     Settings("Settings", Icons.Filled.Settings),
-
-
 }
 
+/**
+ * Bottom navigation from the new design:
+ * selected tab gets a soft purple pill + glow line under the label,
+ * Notifications shows a red dot while something is unread.
+ */
 @Composable
 fun VaniBottomBar(
     selected: BottomTab,
     onSelect: (BottomTab) -> Unit,
+    hasUnread: Boolean = false,
 ) {
     val c = VaniTheme.colors
     Column(Modifier.fillMaxWidth().background(c.navBar)) {
@@ -96,37 +105,69 @@ fun VaniBottomBar(
         Row(
             modifier = Modifier
                 .navigationBarsPadding()
-                .padding(top = 8.dp, bottom = 6.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             BottomTab.entries.forEach { tab ->
                 val isSelected = tab == selected
-                val tint = if (isSelected) c.primary else c.textSecondary
+                val tint by animateColorAsState(
+                    if (isSelected) c.primary else c.textSecondary,
+                    label = "tabTint",
+                )
+                val pill by animateColorAsState(
+                    if (isSelected) c.primary.copy(alpha = if (c.isDark) 0.16f else 0.10f) else Color.Transparent,
+                    label = "tabPill",
+                )
                 Column(
                     modifier = Modifier
                         .weight(1f)
+                        .padding(horizontal = 4.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(pill)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                        ) { onSelect(tab) },
+                        ) { onSelect(tab) }
+                        .padding(top = 8.dp, bottom = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(tab.icon, contentDescription = tab.label, tint = tint, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.height(2.dp))
+                    Box {
+                        Icon(tab.icon, contentDescription = tab.label, tint = tint, modifier = Modifier.size(24.dp))
+                        if (tab == BottomTab.Notification && hasUnread) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 2.dp, y = (-1).dp)
+                                    .size(8.dp)
+                                    .background(c.navBar, CircleShape)
+                                    .padding(1.5.dp)
+                                    .background(Color(0xFFFF4D5E), CircleShape)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(3.dp))
                     Text(
                         text = tab.label,
                         color = tint,
                         fontSize = 11.sp,
-                        fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(4.dp))
+                    // glowing underline
                     Box(
                         Modifier
-                            .width(28.dp)
-                            .height(2.dp)
+                            .width(if (isSelected) 26.dp else 0.dp)
+                            .height(3.dp)
+                            .shadow(
+                                elevation = if (isSelected) 6.dp else 0.dp,
+                                shape = RoundedCornerShape(2.dp),
+                                ambientColor = c.primary,
+                                spotColor = c.primary,
+                            )
                             .background(
                                 if (isSelected) c.primary else Color.Transparent,
-                                RoundedCornerShape(1.dp),
+                                RoundedCornerShape(2.dp),
                             )
                     )
                 }

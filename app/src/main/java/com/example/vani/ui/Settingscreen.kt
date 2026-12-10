@@ -8,12 +8,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Hearing
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -172,33 +175,50 @@ fun SettingsScreen(
     onSettingClick: (SettingsAction) -> Unit = {},
 ) {
     val c = VaniTheme.colors
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(c.bgTop, c.bgBottom)))
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
     ) {
-        Spacer(Modifier.height(20.dp))
-        Text(
-            "Settings",
-            color = c.textPrimary,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 2.dp),
+        // big faded gear in the top-right corner, like the design
+        Icon(
+            Icons.Filled.Settings,
+            contentDescription = null,
+            tint = c.primary.copy(alpha = if (c.isDark) 0.10f else 0.08f),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .offset(x = 40.dp, y = (-10).dp)
+                .size(190.dp)
         )
 
-        SectionTitle("Voice Activation")
-        WakeWordCard()
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
+        ) {
+            Spacer(Modifier.height(20.dp))
+            Text(
+                "Settings",
+                color = c.textPrimary,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 2.dp),
+            )
 
-        SectionTitle("App Settings")
-        SettingsGroup(appSettings, onSettingClick)
+            SectionTitle("Voice Activation")
+            WakeWordCard()
 
-        SectionTitle("About")
-        SettingsGroup(aboutSettings, onSettingClick)
+            SectionTitle("App Settings")
+            SettingsGroup(appSettings, onSettingClick)
 
-        Spacer(Modifier.height(16.dp))
+            SectionTitle("About")
+            SettingsGroup(aboutSettings, onSettingClick)
+
+            Spacer(Modifier.height(16.dp))
+        }
     }
 }
 

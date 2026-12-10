@@ -7,14 +7,29 @@ import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,23 +46,25 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +76,9 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -70,31 +90,30 @@ import com.example.vani.components.QuickActionPrefs
 import com.example.vani.components.QuickAction
 import com.example.vani.components.IconTile
 import com.example.vani.components.VaniCard
+import com.example.vani.components.VaniVoiceWave
+import com.example.vani.recent.RecentCommandStore
+import com.example.vani.recent.RecentEntry
 import com.example.vani.theme.VaniTheme
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.sin
 import java.util.Calendar
 
 // ---------- Models ----------
 
-enum class CommandKind { YouTube, Torch }
-
-data class RecentCommand(val title: String, val time: String, val kind: CommandKind)
-
-private val sampleRecent = listOf(
-    RecentCommand("Open YouTube", "12:40 AM", CommandKind.YouTube),
-    RecentCommand("Turn on torch", "11:52 PM", CommandKind.Torch),
-)
-
 private const val QUICK_ACTIONS_PER_ROW = 4
+private const val RECENT_ON_HOME = 3
 
 // ---------- Screen ----------
 
 @Composable
 fun HomeScreen(
     userName: String = "Astik",
-    recentCommands: List<RecentCommand> = sampleRecent,
+    recentCommands: List<RecentEntry> = RecentCommandStore.items,
     onMicClick: () -> Unit = {},
     onThemeToggle: () -> Unit = {},
-    onRecentClick: (RecentCommand) -> Unit = {},
+    onRecentClick: (RecentEntry) -> Unit = {},
 ) {
     val c = VaniTheme.colors
     val context = LocalContext.current
@@ -129,7 +148,7 @@ fun HomeScreen(
             onEdit = { showEditor = true },
         )
         Spacer(Modifier.height(16.dp))
-        RecentCommandsCard(recentCommands, onRecentClick)
+        RecentCommandsCard(recentCommands.take(RECENT_ON_HOME), onRecentClick)
         Spacer(Modifier.height(16.dp))
     }
 
@@ -194,18 +213,27 @@ private fun HomeHeader(
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold
             )
+            Text(
+                "Your Smart Voice Assistant",
+                color = c.textSecondary,
+                fontSize = 12.sp
+            )
         }
 
-        // Theme toggle
-        IconButton(onClick = onThemeToggle) {
+        // Theme toggle (moon in dark mode, sun in light mode, like the design)
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(c.card.copy(alpha = if (c.isDark) 0.7f else 0.9f))
+                .clickable(onClick = onThemeToggle),
+            contentAlignment = Alignment.Center
+        ) {
             Icon(
-                imageVector = if (c.isDark)
-                    Icons.Filled.LightMode
-                else
-                    Icons.Filled.DarkMode,
+                imageVector = if (c.isDark) Icons.Filled.DarkMode else Icons.Filled.LightMode,
                 contentDescription = "Toggle theme",
-                tint = c.textSecondary,
-                modifier = Modifier.size(26.dp)
+                tint = if (c.isDark) Color.White else Color(0xFF1A1B2E),
+                modifier = Modifier.size(22.dp)
             )
         }
     }
@@ -226,57 +254,107 @@ private fun greetingForNow(): String {
 private fun Greeting(name: String) {
     val c = VaniTheme.colors
     Column(Modifier.padding(horizontal = 4.dp)) {
-        Text(greetingForNow(), color = c.textSecondary, fontSize = 15.sp)
-        Text(name, color = c.textPrimary, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-        Text("What can I do for you?", color = c.textSecondary, fontSize = 14.sp)
+        Text(greetingForNow(), color = c.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+        Text("$name \uD83D\uDC4B", color = c.textPrimary, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text("How can I help you today?", color = c.textSecondary, fontSize = 14.sp)
     }
 }
 
 // ---------- Mic button ----------
 
+/**
+ * Pulsing mic:
+ *  - big smooth voice waves flowing behind the button
+ *  - 3 ripple rings that keep expanding out of the mic and fading
+ *  - the button itself "breathes" and shrinks a little when pressed
+ */
 @Composable
 private fun MicSection(onClick: () -> Unit) {
     val c = VaniTheme.colors
-    val pulse = rememberInfiniteTransition(label = "pulse")
-    val scale by pulse.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "pulseScale",
+    val anim = rememberInfiniteTransition(label = "mic")
+
+    val ripple by anim.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing)),
+        label = "ripple",
     )
+    val breathe by anim.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "breathe",
+    )
+
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(if (pressed) 0.9f else 1f, label = "press")
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(220.dp), contentAlignment = Alignment.Center) {
-            // soft outer glow
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(250.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            // 1) voice waves across the whole width
+            VaniVoiceWave(
+                level = 0.8f,
+                speed = 0.8f,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(170.dp),
+            )
+
+            // 2) expanding pulse rings
+            val ringFill = c.primary
+            val ringLine = c.primaryLight
+            Canvas(Modifier.size(250.dp)) {
+                val startR = 60.dp.toPx()
+                val endR = size.minDimension / 2f
+                repeat(3) { i ->
+                    val p = (ripple + i / 3f) % 1f
+                    val r = startR + (endR - startR) * p
+                    val fade = 1f - p
+                    drawCircle(ringFill.copy(alpha = 0.16f * fade), radius = r)
+                    drawCircle(
+                        ringLine.copy(alpha = 0.75f * fade),
+                        radius = r,
+                        style = Stroke(width = 2.dp.toPx()),
+                    )
+                }
+            }
+
+            // 3) bright glow behind the button
             Box(
                 Modifier
-                    .size(220.dp)
-                    .scale(scale)
+                    .size(170.dp)
+                    .scale(breathe)
                     .background(
-                        Brush.radialGradient(listOf(c.primary.copy(alpha = 0.25f), Color.Transparent)),
+                        Brush.radialGradient(
+                            listOf(c.primary.copy(alpha = if (c.isDark) 0.65f else 0.45f), Color.Transparent)
+                        ),
                         CircleShape,
                     )
             )
-            // middle ring
-            Box(
-                Modifier
-                    .size(156.dp)
-                    .background(c.primary.copy(alpha = if (c.isDark) 0.18f else 0.12f), CircleShape)
-            )
-            // main button
+
+            // 4) the mic button
             Box(
                 modifier = Modifier
-                    .size(112.dp)
-                    .shadow(24.dp, CircleShape, ambientColor = c.primary, spotColor = c.primary)
+                    .size(118.dp)
+                    .scale(breathe * pressScale)
+                    .shadow(28.dp, CircleShape, ambientColor = c.primary, spotColor = c.primary)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(c.primaryLight, c.primaryDark)))
-                    .clickable(onClick = onClick),
+                    .background(Brush.linearGradient(listOf(c.primaryLight, c.primary, c.primaryDark)))
+                    .border(2.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+                    .clickable(interactionSource = interaction, indication = null, onClick = onClick),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Mic, "Tap to speak", tint = Color.White, modifier = Modifier.size(48.dp))
+                Icon(Icons.Filled.Mic, "Tap to speak", tint = Color.White, modifier = Modifier.size(52.dp))
             }
         }
         Text("Tap to speak", color = c.textSecondary, fontSize = 13.sp, textAlign = TextAlign.Center)
@@ -313,15 +391,28 @@ private fun QuickActionsCard(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Filled.Tune, "Choose quick actions", tint = c.textSecondary, modifier = Modifier.size(22.dp))
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onEdit)
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("See All", color = c.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.size(4.dp))
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Choose quick actions",
+                        tint = c.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
                 }
             }
             Spacer(Modifier.height(14.dp))
 
             if (actions.isEmpty()) {
                 Text(
-                    "No quick actions yet. Tap the icon above to add some.",
+                    "No quick actions yet. Tap See All to add some.",
                     color = c.textSecondary,
                     fontSize = 12.sp,
                 )
@@ -401,50 +492,85 @@ private fun QuickActionEditor(
 
 @Composable
 private fun RecentCommandsCard(
-    items: List<RecentCommand>,
-    onClick: (RecentCommand) -> Unit,
+    items: List<RecentEntry>,
+    onClick: (RecentEntry) -> Unit,
 ) {
     val c = VaniTheme.colors
+
+    // refresh "2 min ago" labels every 30 seconds
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            now = System.currentTimeMillis()
+        }
+    }
+
     VaniCard {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Schedule, null, tint = c.textPrimary, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(8.dp))
-                Text("Recent Commands", color = c.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("Recent Commands", color = c.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+
+            if (items.isEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Your commands will show up here. Tap the mic to try one.",
+                    color = c.textSecondary,
+                    fontSize = 12.sp,
+                )
             }
-            items.forEachIndexed { index, item ->
-                HorizontalDivider(color = c.divider, modifier = Modifier.padding(top = 12.dp))
-                RecentCommandRow(item, onClick = { onClick(item) })
-                if (index == items.lastIndex) Spacer(Modifier.height(0.dp))
+
+            items.forEach { item ->
+                Spacer(Modifier.height(10.dp))
+                RecentCommandRow(item, now, onClick = { onClick(item) })
             }
         }
     }
 }
 
+/** Picks an icon for a command from the words in it. */
 @Composable
-private fun RecentCommandRow(item: RecentCommand, onClick: () -> Unit) {
+private fun recentIcon(text: String): Triple<ImageVector, Color, Color> {
     val c = VaniTheme.colors
+    val t = text.lowercase()
+    return when {
+        "youtube" in t -> Triple(Icons.Filled.PlayArrow, c.youtube, Color.White)
+        "torch" in t || "flash" in t -> Triple(Icons.Filled.FlashlightOn, c.torchBg, c.torch)
+        "wifi" in t || "wi-fi" in t -> Triple(Icons.Filled.Wifi, c.wifiBg, c.wifi)
+        "bluetooth" in t -> Triple(Icons.Filled.Bluetooth, c.wifiBg, c.wifi)
+        "call" in t || "whatsapp" in t -> Triple(Icons.Filled.Call, c.volUpBg, c.volUp)
+        else -> Triple(Icons.Filled.Mic, c.torchBg, c.torch)
+    }
+}
+
+private fun timeAgo(timestamp: Long, now: Long): String {
+    val minutes = (now - timestamp) / 60_000
+    return when {
+        minutes < 1 -> "Just now"
+        minutes < 60 -> "$minutes min ago"
+        minutes < 24 * 60 -> "${minutes / 60} h ago"
+        else -> java.text.SimpleDateFormat("d MMM", java.util.Locale.getDefault())
+            .format(java.util.Date(timestamp))
+    }
+}
+
+@Composable
+private fun RecentCommandRow(item: RecentEntry, now: Long, onClick: () -> Unit) {
+    val c = VaniTheme.colors
+    val (icon, bg, tint) = recentIcon(item.text)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(c.primary.copy(alpha = if (c.isDark) 0.08f else 0.05f))
             .clickable(onClick = onClick)
-            .padding(top = 12.dp),
+            .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        when (item.kind) {
-            CommandKind.YouTube -> IconTile(
-                Icons.Filled.PlayArrow, c.youtube, Color.White,
-                size = 40.dp, cornerRadius = 10.dp, iconSize = 24.dp,
-            )
-            CommandKind.Torch -> IconTile(
-                Icons.Filled.FlashlightOn, c.torchBg, c.torch,
-                size = 40.dp, cornerRadius = 10.dp, iconSize = 22.dp,
-            )
-        }
+        IconTile(icon, bg, tint, size = 36.dp, cornerRadius = 10.dp, iconSize = 20.dp)
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(item.title, color = c.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Text(item.time, color = c.textSecondary, fontSize = 12.sp)
+            Text(item.text, color = c.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(timeAgo(item.timestamp, now), color = c.textSecondary, fontSize = 12.sp)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.textSecondary)
     }
@@ -452,14 +578,22 @@ private fun RecentCommandRow(item: RecentCommand, onClick: () -> Unit) {
 
 // ---------- Previews ----------
 
+private fun previewRecent(): List<RecentEntry> {
+    val now = System.currentTimeMillis()
+    return listOf(
+        RecentEntry("Open YouTube", now),
+        RecentEntry("Turn on torch", now - 2 * 60_000),
+    )
+}
+
 @Preview(showBackground = true, widthDp = 393, heightDp = 780)
 @Composable
 private fun HomeScreenLightPreview() {
-    VaniTheme(darkTheme = false) { HomeScreen() }
+    VaniTheme(darkTheme = false) { HomeScreen(recentCommands = previewRecent()) }
 }
 
 @Preview(showBackground = true, widthDp = 393, heightDp = 780)
 @Composable
 private fun HomeScreenDarkPreview() {
-    VaniTheme(darkTheme = true) { HomeScreen() }
+    VaniTheme(darkTheme = true) { HomeScreen(recentCommands = previewRecent()) }
 }

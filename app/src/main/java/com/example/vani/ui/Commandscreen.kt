@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -421,18 +422,7 @@ fun CommandsScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            VaniHeader {
-                Icon(
-                    Icons.Filled.Search,
-                    contentDescription = "Search",
-                    tint = c.textSecondary,
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clickable {
-                            searchFocus.requestFocus()
-                        }
-                )
-            }
+            VaniHeader(subtitle = "Your Smart Voice Assistant")
 
             Spacer(Modifier.height(16.dp))
 
@@ -516,7 +506,7 @@ fun CommandsScreen(
 }
 
 // -----------------------------------------------------
-// GROUP CARD
+// GROUP CARDS (new design: one header card + one card per command)
 // -----------------------------------------------------
 
 @Composable
@@ -532,119 +522,104 @@ private fun CommandGroupCard(
         CommandStyle.Green -> c.volUpBg to c.volUp
     }
 
-    VaniCard {
-        Column {
+    // Tapping the header folds/unfolds this group's commands
+    var expanded by rememberSaveable(commandGroup.title) { mutableStateOf(false) }
 
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+        VaniCard {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(
-                        horizontal = 12.dp,
-                        vertical = 12.dp
-                    ),
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconTile(
                     commandGroup.icon,
                     bg,
                     tint,
-                    size = 40.dp,
-                    cornerRadius = 11.dp,
-                    iconSize = 22.dp
+                    size = 48.dp,
+                    cornerRadius = 14.dp,
+                    iconSize = 26.dp
                 )
 
-                Spacer(Modifier.size(12.dp))
+                Spacer(Modifier.size(14.dp))
 
                 Column(Modifier.weight(1f)) {
                     Text(
                         commandGroup.title,
                         color = c.textPrimary,
-                        fontSize = 14.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold
                     )
-
                     Text(
                         "${commandGroup.commands.size} commands",
                         color = c.textSecondary,
-                        fontSize = 11.sp
+                        fontSize = 12.sp
                     )
                 }
+
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = if (expanded) "Hide commands" else "Show commands",
+                    tint = c.textSecondary
+                )
             }
+        }
 
-            HorizontalDivider(color = c.divider)
-
-            commandGroup.commands.forEachIndexed { index, command ->
-
-                if (index > 0) {
-                    HorizontalDivider(
-                        color = c.divider,
-                        modifier = Modifier.padding(horizontal = 12.dp)
-                    )
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            onCommandClick(command)
+        if (expanded) {
+            commandGroup.commands.forEach { command ->
+                VaniCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onCommandClick(command) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                command.title,
+                                color = c.textPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            BulletLine(command.example)
+                            if (command.hindiExample.isNotBlank()) {
+                                Spacer(Modifier.height(3.dp))
+                                BulletLine(command.hindiExample)
+                            }
                         }
-                        .padding(
-                            horizontal = 16.dp,
-                            vertical = 11.dp
-                        ),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
 
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            command.title,
-                            color = c.textPrimary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = c.textSecondary
                         )
-
-                        Spacer(Modifier.height(3.dp))
-
-                        ExampleLine("EN", command.example)
-
-                        if (command.hindiExample.isNotBlank()) {
-                            Spacer(Modifier.height(2.dp))
-                            ExampleLine("HI", command.hindiExample)
-                        }
                     }
-
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = c.textSecondary
-                    )
                 }
             }
         }
     }
 }
 
-/** "EN  "Turn on Wi-Fi"" — a small language tag followed by the example. */
+/** A small purple dot followed by an example phrase, like the design. */
 @Composable
-private fun ExampleLine(
-    tag: String,
-    text: String
-) {
+private fun BulletLine(text: String) {
     val c = VaniTheme.colors
 
-    Row(verticalAlignment = Alignment.Top) {
-        Text(
-            tag,
-            color = c.primary,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .width(20.dp)
-                .padding(top = 2.dp)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(5.dp)
+                .clip(CircleShape)
+                .background(c.primary)
         )
-
+        Spacer(Modifier.width(10.dp))
         Text(
-            "\"$text\"",
+            text,
             color = c.textSecondary,
             fontSize = 12.sp
         )
