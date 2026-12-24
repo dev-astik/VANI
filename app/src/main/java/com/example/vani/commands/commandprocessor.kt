@@ -185,6 +185,11 @@ object CommandProcessor {
             return it
         }
 
+// Calls said in any style (phone or WhatsApp)
+        CallCommands.handle(app, rawText)?.let {
+            return it
+        }
+
 // 4) WhatsApp: do not apply command aliases to message/contact text.
         if ("whatsapp" in originalText) {
             return handleWhatsApp(app, originalText)
@@ -450,7 +455,7 @@ object CommandProcessor {
         // "confess my love song" -> "confess my love"
         val trimmed = query.trim()
         val wanted = if (trimmed in GENERIC_MUSIC) trimmed
-        else trimmed.replace(Regex("""\s+(?:song|gana|gaana)$"""), "")
+        else trimmed.replace(Regex("""\s+(?:song|music|ga+n+[ae])$"""), "")
 
         if (wanted in GENERIC_MUSIC) {
 

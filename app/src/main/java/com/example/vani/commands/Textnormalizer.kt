@@ -109,6 +109,21 @@ object TextNormalizer {
         return t.replace(Regex("\\s+"), " ").trim()
     }
 
+    /**
+     * Makes casual or polite Hinglish look like the standard form:
+     * "arre torch chalu kar de na" -> "torch chalu kar do".
+     * Do not use it on WhatsApp message text.
+     */
+    fun soften(input: String): String = input
+        .replace(Regex("""^(?:(?:arre|are|yaar|suno|acha|accha|zara|jara|ek baar|please)\s+)+"""), "")
+        .replace(Regex("""\b(?:kr|kar)\s*(?:de|dena|dijiye|dijiyega|dijie)\b"""), "kar do")
+        .replace(Regex("""\b(?:krdo|kr do)\b"""), "kar do")
+        .replace(Regex("""\b(?:kijiye|kijie|kijiyega|karen|karein|kariye|krna)\b"""), "karo")
+        .replace(Regex("""\b(laga|chala|bata|dikha|bhej|khol|mila)\s+(?:de|dena|dijiye)\b"""), "$1 do")
+        .replace(Regex("""\b(karo|do|kholo|chalao|lagao|milao|jao)(?:\s+(?:na|yaar|please|plz|jaldi|abhi|zara))+$"""), "$1")
+        .replace(Regex("""\s+"""), " ")
+        .trim()
+
     // Devanagari words -> the Latin Hinglish words the rules below understand.
     private fun norm(s: String) =
         Normalizer.normalize(s, Normalizer.Form.NFD).replace("\u093C", "")
@@ -172,7 +187,7 @@ object TextNormalizer {
     private val SEARCH_TAIL = Regex("""^(.+?)\s+(?:ko\s+)?$SEARCHV$""")
     private val PLAY_TAIL = Regex("""^(.+?)\s+$PLAYV$""")
     private val APP_MIDDLE = Regex("""^(.+?)\s+(youtube|yt|spotify)\s+(?:par|pe|mein|me)\s+$PLAYV$""")
-    private val GENERIC_MUSIC = Regex("""(?:music|ga+n[ae]|songs?)""")
+    private val GENERIC_MUSIC = Regex("""(?:music|ga+n+[ae]|songs?)""")
 
     private val OPEN_CONTACTS = Regex(
         """^(?:mere\s+)?contacts?\s+(?:kholo|khol\s+do|open\s+karo|dikhao|dikha\s+do|chalu\s+karo)$"""
@@ -285,7 +300,7 @@ object TextNormalizer {
      * Do not use it for WhatsApp message extraction or contact names.
      */
     fun normalizeForRouting(raw: String): String {
-        var t = canonicalVerbs(latinize(clean(raw)))
+        var t = soften(canonicalVerbs(latinize(clean(raw))))
 
         // "phone ka wifi band karo" -> "wifi band karo"
         t = t.replace(Regex("""\b(?:phone|mobile)\s+(?:ka|ki|ke|ko)\s+"""), "")
@@ -606,13 +621,13 @@ object NumberWords {
      */
     fun ordinal(word: String): Int? = when (word.trim()) {
         "first", "1st", "1", "one", "top", "topmost", "top most",
-        "pehla", "pahla", "pehli", "ek" -> 1
+        "pehla", "pahla", "pehli", "pehle", "ek" -> 1
 
         "second", "2nd", "2", "two",
-        "dusra", "doosra", "dusri", "do" -> 2
+        "dusra", "doosra", "dusri", "dusre", "doosre", "do" -> 2
 
         "third", "3rd", "3", "three",
-        "teesra", "tisra", "tisri", "teen" -> 3
+        "teesra", "tisra", "tisri", "teesre", "teen" -> 3
 
         "fourth", "4th", "4", "four",
         "chautha", "chauthi", "char", "chaar" -> 4

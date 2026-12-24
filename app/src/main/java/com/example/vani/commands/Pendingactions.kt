@@ -25,7 +25,8 @@ object PendingAction {
         "^(?:yes|yeah|yep|yup|sure|ok|okay|confirm|go ahead|do it|send|sent|send it|send message|" +
                 "send now|call|call now|call him|call her|call them|" +
                 "haan|han|haa|ha|ji|ji haan|haan ji|theek hai|thik hai|bilkul|kar do|karo|" +
-                "bhejo|bhej do|bhej de|send karo|send kar do|call karo|call kar do|lagao|laga do)" +
+                "bhejo|bhej do|bhej de|send karo|send kar do|call karo|call kar do|lagao|laga do|" +
+                "kar de|kardo|krdo|laga de|lagado|haanji|call lagao|call laga do|phone karo|phone lagao|phone laga do)" +
                 "(?: (?:please|send|sent|send it|send message|send now|call|call now|do it|go ahead|now|it|" +
                 "ji|karo|kar do|kripya))*$"
     )
@@ -33,12 +34,13 @@ object PendingAction {
         "^(?:no|nope|nah|cancel|stop|abort|never mind|nevermind|dont|don t|do not|" +
                 "dont send|don t send|do not send|dont call|don t call|cancel call|cancel message|cancel it|" +
                 "nahi|nahin|na|nahi karo|nahin karo|mat karo|mat bhejo|mat bhej|mat call karo|ruko|" +
-                "rehne do|rahne do|cancel karo|cancel kar do|chhod do|chodo)$"
+                "rehne do|rahne do|cancel karo|cancel kar do|chhod do|chodo|" +
+                "nahi rehne do|mat kar|mat karna|call mat karo|phone mat karo|phone mat lagao|nahi chahiye)$"
     )
     private val PICK = Regex(
         "^(?:(?:number|option|choice|vikalp) )?(one|two|three|four|five|first|second|third|fourth|fifth|1|2|3|4|5|" +
                 "ek|do|teen|char|chaar|paanch|panch|pehla|pahla|pehli|dusra|doosra|dusri|teesra|tisra|" +
-                "chautha|paanchva|panchva)(?: wala| wali| number)?$"
+                "chautha|paanchva|panchva|pehle|dusre|doosre|teesre)(?: wala| wali| number)?$"
     )
 
     /** Asks a yes/cancel question. [onYes] runs when the user confirms. */

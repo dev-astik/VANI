@@ -294,7 +294,8 @@ private val allCommandGroups = listOf(
         Triple("Say Something", "Send how are you to Karan on WhatsApp", "Karan ko WhatsApp par hi kaise ho bolo"),
         Triple("Open Chat", "Open chat with Rahul on WhatsApp", "Rahul ka WhatsApp chat kholo"),
         Triple("Search Contact", "Search for Rahul on WhatsApp", "WhatsApp par Rahul ko search karo"),
-        Triple("WhatsApp Call", "Call Rahul on WhatsApp", "Rahul ko WhatsApp call karo")
+        Triple("WhatsApp Call", "Call Rahul on WhatsApp", "Rahul ko WhatsApp call karo"),
+        Triple("Call Another Way", "Call Rahul on WhatsApp", "WhatsApp par Rahul ko call lagao")
     ),
 
     // ---------------- MEDIA ----------------
@@ -317,6 +318,7 @@ private val allCommandGroups = listOf(
         CommandCategory.Media, CommandStyle.Green,
         Triple("Play a Song", "Play Believer on Spotify", "Spotify par Believer chalao"),
         Triple("Play My Song", "Play Perfect on Spotify", "Spotify par Perfect song play karo"),
+        Triple("Play a Hindi Song", "Play Jeene Laga Hoon on Spotify", "Spotify par Jeene Laga Hoon ganna play karo"),
         Triple("Play Music", "Play music on Spotify", "Spotify par gaana chalao"),
         Triple("Search", "Search Arijit Singh on Spotify", "Spotify par Arijit Singh search karo")
     ),
@@ -335,7 +337,9 @@ private val allCommandGroups = listOf(
         "Phone Calls", Icons.Filled.Call,
         CommandCategory.Contacts, CommandStyle.Green,
         Triple("Call Contact", "Call Rahul", "Rahul ko call karo"),
-        Triple("Call a Number", "Call 9876543210", "9876543210 par call karo")
+        Triple("Call a Number", "Call 9876543210", "9876543210 par call karo"),
+        Triple("Call Another Way", "Give Rahul a call", "Rahul ko phone lagao"),
+        Triple("Talk to Someone", "I want to call Papa", "Papa se baat karni hai")
     ),
     group(
         "Contacts", Icons.Filled.Contacts,
