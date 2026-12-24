@@ -17,7 +17,10 @@ object ContactsHelper {
      * Example:  "big brother" to "rahul"
      */
     val NICKNAMES: Map<String, String> = mapOf(
+        // Put the name exactly as saved in your contacts, then remove the //
+        // "brother" to "rahul",
         // "big brother" to "rahul",
+        // "bhai" to "rahul",
     )
 
     fun hasPermission(context: Context): Boolean =

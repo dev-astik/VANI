@@ -3,7 +3,6 @@ package com.example.vani
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,6 +38,7 @@ import com.example.vani.ui.CommandsScreen
 import com.example.vani.ui.NotificationScreen
 import com.example.vani.ui.HomeScreen
 import com.example.vani.ui.SettingsScreen
+import com.example.vani.ui.PermissionGate
 
 import com.example.vani.theme.ThemePrefs
 import com.example.vani.theme.VaniTheme
@@ -94,12 +93,16 @@ class MainActivity : ComponentActivity() {
 
             VaniTheme(darkTheme = isDark) {
 
-                VaniApp(
-                    onToggleTheme = {
-                        isDark = !isDark
-                        ThemePrefs.save(this@MainActivity, isDark)
-                    }
-                )
+                // Permission screen on first launch only, then the app
+                PermissionGate {
+
+                    VaniApp(
+                        onToggleTheme = {
+                            isDark = !isDark
+                            ThemePrefs.save(this@MainActivity, isDark)
+                        }
+                    )
+                }
             }
         }
     }
@@ -139,7 +142,7 @@ fun VaniApp(onToggleTheme: () -> Unit) {
     val context = LocalContext.current
 
 
-    // Microphone permission
+    // Microphone permission (in case it was turned off later)
     val micPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -147,36 +150,6 @@ fun VaniApp(onToggleTheme: () -> Unit) {
         if (granted) {
             OverlayManager.show(context)
         }
-    }
-
-
-    // Contacts, phone and notification permissions
-    val appPermissions = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { results ->
-
-        results.forEach { (permission, granted) ->
-            android.util.Log.d(
-                "VANI_PERMISSION",
-                "$permission granted: $granted"
-            )
-        }
-    }
-
-
-    LaunchedEffect(Unit) {
-
-        val permissions = buildList {
-            add(Manifest.permission.READ_CONTACTS)
-            add(Manifest.permission.CALL_PHONE)
-
-            // Needed on Android 13+ so reminders can show system notifications
-            if (Build.VERSION.SDK_INT >= 33) {
-                add(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-
-        appPermissions.launch(permissions.toTypedArray())
     }
 
 

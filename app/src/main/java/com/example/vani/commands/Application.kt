@@ -1,4 +1,3 @@
-
 package com.example.vani.commands
 
 import android.app.SearchManager
@@ -342,6 +341,10 @@ object AppActions {
         if (context.packageManager.getLaunchIntentForPackage(spotify) == null) {
             return fail("Sorry, Spotify isn't installed on this phone.")
         }
+
+        // stop the old song first, so "is it playing?" below checks the new one
+        media(context, MediaAction.PAUSE)
+        Thread.sleep(400)
 
         val playIntent = Intent(
             MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH

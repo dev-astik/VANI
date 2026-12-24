@@ -171,6 +171,7 @@ object TextNormalizer {
     )
     private val SEARCH_TAIL = Regex("""^(.+?)\s+(?:ko\s+)?$SEARCHV$""")
     private val PLAY_TAIL = Regex("""^(.+?)\s+$PLAYV$""")
+    private val APP_MIDDLE = Regex("""^(.+?)\s+(youtube|yt|spotify)\s+(?:par|pe|mein|me)\s+$PLAYV$""")
     private val GENERIC_MUSIC = Regex("""(?:music|ga+n[ae]|songs?)""")
 
     private val OPEN_CONTACTS = Regex(
@@ -296,6 +297,12 @@ object TextNormalizer {
         t = t.replace(Regex("""\bpich+li\b"""), "pichhli")
         t = t.replace(Regex("\\s+"), " ").trim()
 
+        // speech-to-text often writes "par" as "per"
+        t = t.replace(Regex("""\b(youtube|yt|spotify|whatsapp) per\b"""), "$1 par")
+
+        // already English: don't let words inside a song name trigger other rules
+        if (Regex("""^play .+ (?:on|in) (?:youtube|yt|spotify)$""").matches(t)) return t
+
         if (!HINGLISH.containsMatchIn(t)) return t
 
         return route(NumberWords.toDigits(t)) ?: t
@@ -312,13 +319,18 @@ object TextNormalizer {
                 return "search ${it.groupValues[1].trim()} on $app"
             }
 
-            if (app == "spotify") {
+            if (app == "spotify" || app == "youtube" || app == "yt") {
                 PLAY_TAIL.matchEntire(rest)?.let {
                     val song = it.groupValues[1].trim()
-                    val what = if (GENERIC_MUSIC.matches(song)) "music" else song
-                    return "play $what on spotify"
+                    val what = if (app == "spotify" && GENERIC_MUSIC.matches(song)) "music" else song
+                    return "play $what on $app"
                 }
             }
+        }
+
+        // "man mera youtube par chalao"
+        APP_MIDDLE.matchEntire(t)?.let {
+            return "play ${it.groupValues[1]} on ${it.groupValues[2]}"
         }
 
         // ---- 2. Contacts ----

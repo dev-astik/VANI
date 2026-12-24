@@ -1,5 +1,6 @@
 package com.example.vani.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AirplanemodeActive
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.Bluetooth
@@ -49,6 +51,7 @@ import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.HorizontalDivider
@@ -63,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -94,6 +98,7 @@ enum class CommandCategory(
     WhatsApp("WhatsApp", "WhatsApp Commands"),
     Media("Media", "Music & Media Commands"),
     Contacts("Calls", "Contacts & Calls"),
+    Reminders("Alarms", "Alarms & Reminders"),
     Search("Search", "Search Commands"),
     Calculator("Calculator", "Calculator Commands")
 }
@@ -280,16 +285,13 @@ private val allCommandGroups = listOf(
         "WhatsApp", Icons.Filled.Message,
         CommandCategory.WhatsApp, CommandStyle.Green,
         Triple("Open WhatsApp", "Open WhatsApp", "WhatsApp kholo"),
-        Triple(
-            "Send Message",
-            "Send hi to Rahul on WhatsApp",
-            "Rahul ko WhatsApp par hi bhejo"
-        ),
+        Triple("Send Message", "Send hi to Rahul on WhatsApp", "Rahul ko WhatsApp par hi bhejo"),
         Triple(
             "Send With Text",
             "Send a message to Rahul saying I am late on WhatsApp",
             "Rahul ko bolo main late hoon WhatsApp par"
         ),
+        Triple("Say Something", "Send how are you to Karan on WhatsApp", "Karan ko WhatsApp par hi kaise ho bolo"),
         Triple("Open Chat", "Open chat with Rahul on WhatsApp", "Rahul ka WhatsApp chat kholo"),
         Triple("Search Contact", "Search for Rahul on WhatsApp", "WhatsApp par Rahul ko search karo"),
         Triple("WhatsApp Call", "Call Rahul on WhatsApp", "Rahul ko WhatsApp call karo")
@@ -314,12 +316,14 @@ private val allCommandGroups = listOf(
         "Spotify", Icons.Filled.MusicNote,
         CommandCategory.Media, CommandStyle.Green,
         Triple("Play a Song", "Play Believer on Spotify", "Spotify par Believer chalao"),
+        Triple("Play My Song", "Play Perfect on Spotify", "Spotify par Perfect song play karo"),
         Triple("Play Music", "Play music on Spotify", "Spotify par gaana chalao"),
         Triple("Search", "Search Arijit Singh on Spotify", "Spotify par Arijit Singh search karo")
     ),
     group(
         "YouTube", Icons.Filled.PlayArrow,
         CommandCategory.Media, CommandStyle.Purple,
+        Triple("Play a Song", "Play Man Mera on YouTube", "YouTube par Man Mera song chalao"),
         Triple("Search Video", "Search Kotlin tutorials on YouTube", "YouTube par Kotlin tutorials search karo"),
         Triple("Play 1st Video", "Play the first video", "Pehla video chalao"),
         Triple("Play 2nd Video", "Play the second video", "Dusra video kholo"),
@@ -339,6 +343,26 @@ private val allCommandGroups = listOf(
         Triple("Open Contacts", "Open contacts", "Contacts kholo"),
         Triple("Find Contact", "Find Rahul in contacts", "Contacts mein Rahul search karo"),
         Triple("Show Contact", "Show Rahul in contacts", "Rahul ka contact dikhao")
+    ),
+
+    // ---------------- ALARMS & REMINDERS ----------------
+    group(
+        "Alarm", Icons.Filled.Alarm,
+        CommandCategory.Reminders, CommandStyle.Purple,
+        Triple("Set Alarm", "Set alarm for 7 pm", "Subah 6 baje alarm lagao"),
+        Triple("Show Alarms", "Show alarms", "Alarm dikhao")
+    ),
+    group(
+        "Timer", Icons.Filled.Timer,
+        CommandCategory.Reminders, CommandStyle.Blue,
+        Triple("Start Timer", "Set a timer for 5 minutes", "5 minute ka timer lagao")
+    ),
+    group(
+        "Reminders", Icons.Filled.Notifications,
+        CommandCategory.Reminders, CommandStyle.Green,
+        Triple("At a Time", "Remind me to call mom at 6 pm", "Shaam 7 baje study ka reminder lagao"),
+        Triple("After a While", "Remind me in 10 minutes to drink water", "10 minute baad paani peene ka reminder lagao"),
+        Triple("Delete All", "Cancel all reminders", "Reminder cancel karo")
     ),
 
     // ---------------- SEARCH ----------------
@@ -378,9 +402,7 @@ fun CommandsScreen(
     val c = VaniTheme.colors
 
     var query by rememberSaveable { mutableStateOf("") }
-    var selected by rememberSaveable {
-        mutableStateOf<CommandCategory?>(null)
-    }
+    var selected by rememberSaveable { mutableStateOf<CommandCategory?>(null) }
 
     val searchFocus = remember { FocusRequester() }
 
@@ -399,22 +421,15 @@ fun CommandsScreen(
                         command.hindiExample.contains(query, true)
             }
 
-            if (matchingCommands.isEmpty()) {
-                null
-            } else {
-                commandGroup.copy(commands = matchingCommands)
-            }
+            if (matchingCommands.isEmpty()) null
+            else commandGroup.copy(commands = matchingCommands)
         }
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(c.bgTop, c.bgBottom)
-                )
-            )
+            .background(Brush.verticalGradient(listOf(c.bgTop, c.bgBottom)))
             .statusBarsPadding()
     ) {
 
@@ -444,19 +459,12 @@ fun CommandsScreen(
 
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = 8.dp,
-                bottom = 16.dp
-            )
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)
         ) {
 
             CommandCategory.entries.forEach { category ->
 
-                val groups = filteredGroups.filter {
-                    it.category == category
-                }
+                val groups = filteredGroups.filter { it.category == category }
 
                 if (groups.isNotEmpty()) {
 
@@ -466,11 +474,7 @@ fun CommandsScreen(
                             color = c.textPrimary,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(
-                                top = 12.dp,
-                                bottom = 8.dp,
-                                start = 2.dp
-                            )
+                            modifier = Modifier.padding(top = 12.dp, bottom = 8.dp, start = 2.dp)
                         )
                     }
 
@@ -506,7 +510,7 @@ fun CommandsScreen(
 }
 
 // -----------------------------------------------------
-// GROUP CARDS (new design: one header card + one card per command)
+// GROUP CARD: tap it and the command list opens inside the same card
 // -----------------------------------------------------
 
 @Composable
@@ -522,17 +526,20 @@ private fun CommandGroupCard(
         CommandStyle.Green -> c.volUpBg to c.volUp
     }
 
-    // Tapping the header folds/unfolds this group's commands
     var expanded by rememberSaveable(commandGroup.title) { mutableStateOf(false) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    VaniCard {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .animateContentSize()
+        ) {
 
-        VaniCard {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { expanded = !expanded }
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                    .padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconTile(
@@ -544,7 +551,7 @@ private fun CommandGroupCard(
                     iconSize = 26.dp
                 )
 
-                Spacer(Modifier.size(14.dp))
+                Spacer(Modifier.width(14.dp))
 
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -563,41 +570,33 @@ private fun CommandGroupCard(
                 Icon(
                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = if (expanded) "Hide commands" else "Show commands",
-                    tint = c.textSecondary
+                    tint = c.textSecondary,
+                    modifier = Modifier.rotate(if (expanded) 90f else 0f)
                 )
             }
-        }
 
-        if (expanded) {
-            commandGroup.commands.forEach { command ->
-                VaniCard {
-                    Row(
-                        modifier = Modifier
+            if (expanded) {
+                commandGroup.commands.forEach { command ->
+                    HorizontalDivider(color = c.cardBorder)
+
+                    Column(
+                        Modifier
                             .fillMaxWidth()
                             .clickable { onCommandClick(command) }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                command.title,
-                                color = c.textPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            BulletLine(command.example)
-                            if (command.hindiExample.isNotBlank()) {
-                                Spacer(Modifier.height(3.dp))
-                                BulletLine(command.hindiExample)
-                            }
-                        }
-
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = c.textSecondary
+                        Text(
+                            command.title,
+                            color = c.textPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
+                        Spacer(Modifier.height(6.dp))
+                        BulletLine(command.example)
+                        if (command.hindiExample.isNotBlank()) {
+                            Spacer(Modifier.height(3.dp))
+                            BulletLine(command.hindiExample)
+                        }
                     }
                 }
             }
@@ -618,11 +617,7 @@ private fun BulletLine(text: String) {
                 .background(c.primary)
         )
         Spacer(Modifier.width(10.dp))
-        Text(
-            text,
-            color = c.textSecondary,
-            fontSize = 12.sp
-        )
+        Text(text, color = c.textSecondary, fontSize = 12.sp)
     }
 }
 
@@ -675,10 +670,7 @@ private fun SearchField(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = TextStyle(
-                    color = c.textPrimary,
-                    fontSize = 14.sp
-                ),
+                textStyle = TextStyle(color = c.textPrimary, fontSize = 14.sp),
                 cursorBrush = SolidColor(c.primary),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -693,9 +685,7 @@ private fun SearchField(
                 tint = c.textSecondary,
                 modifier = Modifier
                     .size(18.dp)
-                    .clickable {
-                        onQueryChange("")
-                    }
+                    .clickable { onQueryChange("") }
             )
         }
     }
@@ -711,24 +701,16 @@ private fun FilterChips(
     onSelect: (CommandCategory?) -> Unit
 ) {
     Row(
-        modifier = Modifier.horizontalScroll(
-            rememberScrollState()
-        ),
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
 
-        FilterChip(
-            label = "All",
-            isSelected = selected == null
-        ) {
+        FilterChip(label = "All", isSelected = selected == null) {
             onSelect(null)
         }
 
         CommandCategory.entries.forEach { category ->
-            FilterChip(
-                label = category.chipLabel,
-                isSelected = selected == category
-            ) {
+            FilterChip(label = category.chipLabel, isSelected = selected == category) {
                 onSelect(category)
             }
         }
@@ -747,31 +729,19 @@ private fun FilterChip(
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(
-                if (isSelected) c.primary else c.card
-            )
+            .background(if (isSelected) c.primary else c.card)
             .then(
                 if (isSelected) Modifier
-                else Modifier.border(
-                    BorderStroke(1.dp, c.cardBorder),
-                    shape
-                )
+                else Modifier.border(BorderStroke(1.dp, c.cardBorder), shape)
             )
             .clickable(onClick = onClick)
-            .padding(
-                horizontal = 16.dp,
-                vertical = 7.dp
-            )
+            .padding(horizontal = 16.dp, vertical = 7.dp)
     ) {
         Text(
             label,
             color = if (isSelected) Color.White else c.textSecondary,
             fontSize = 12.sp,
-            fontWeight = if (isSelected) {
-                FontWeight.Medium
-            } else {
-                FontWeight.Normal
-            }
+            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal
         )
     }
 }

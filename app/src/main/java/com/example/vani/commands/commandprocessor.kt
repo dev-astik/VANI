@@ -64,6 +64,8 @@ object CommandProcessor {
 
     private val SPOTIFY_PLAY = Regex("""^(?:play|start|put on)\s+(?:the\s+)?(?:song\s+|track\s+|music\s+|playlist\s+|album\s+)?(.+?)\s+(?:on|in|using|with)\s+spotify$""")
     private val SPOTIFY_OPEN_PLAY = Regex("""^(?:open|launch)\s+spotify\s+and\s+play\s+(?:the\s+)?(?:song\s+)?(.+)$""")
+    private val YOUTUBE_PLAY = Regex("""^(?:play|start|put on)\s+(.+?)\s+(?:on|in|using)\s+(?:youtube|yt)$""")
+    private val YOUTUBE_OPEN_PLAY = Regex("""^(?:open|launch)\s+(?:youtube|yt)\s+and\s+play\s+(.+)$""")
     private val GENERIC_MUSIC = setOf(
         "music", "song", "songs", "something", "anything", "some music"
     )
@@ -178,6 +180,11 @@ object CommandProcessor {
             return testScreen()
         }
 
+// Alarms, timers and reminders (needs the raw text to keep times like 6:30)
+        TimeCommands.handle(app, rawText)?.let {
+            return it
+        }
+
 // 4) WhatsApp: do not apply command aliases to message/contact text.
         if ("whatsapp" in originalText) {
             return handleWhatsApp(app, originalText)
@@ -232,6 +239,11 @@ object CommandProcessor {
             NumberWords.ordinal(match.groupValues[1])?.let {
                 return AppActions.youtubeVideo(app, it)
             }
+        }
+
+        // YouTube: "play <song> on youtube"
+        (YOUTUBE_PLAY.matchEntire(text) ?: YOUTUBE_OPEN_PLAY.matchEntire(text))?.let {
+            return playOnYouTube(app, it.groupValues[1])
         }
 
         // 7) Play / pause / next / previous
@@ -353,6 +365,8 @@ object CommandProcessor {
     private val HW_SAYING = Regex("""^(.+?)\s+ko\s+(?:message|msg)\s+(?:bhejo|bhej do|send karo|send kar do)\s+saying\s+(.+)$""")
     private val HW_TEXT = Regex("""^(.+?)\s+ko\s+(?:text|message|msg|sms)\s+(?:karo|kar do)\s+(?:ki\s+|ke\s+)?(.+)$""")
     private val HW_SAY = Regex("""^(.+?)\s+ko\s+(?:bolo|bol do|kaho|keh do)\s+(?:ki\s+)?(.+)$""")
+    // message before the verb: "karan ko hi kaise ho bolo"
+    private val HW_SAY_END = Regex("""^(.+?)\s+ko\s+(.+?)\s+(?:bolo|bol do|kaho|keh do|likho|likh do)$""")
     private val HW_BARE = Regex("""^(.+?)\s+ko\s+(?:message|msg|text)\s+(?:bhejo|bhej do|send karo|send kar do|karo|kar do)$""")
     private val HW_CHAT = Regex("""^(.+?)\s+(?:ka|ki|ke saath|ke sath)\s+chat\s+(?:kholo|khol do|open karo|open kar do)$""")
     private val HW_SEARCH = Regex("""^(.+?)\s+(?:ko\s+)?(?:search karo|search kar do|dhundo|find karo|khojo)$""")
@@ -369,7 +383,7 @@ object CommandProcessor {
     ): CommandResult? {
 
         val h = TextNormalizer.canonicalVerbs(
-            text.replace(Regex("""\bwhatsapp(?:\s+(?:par|pe|mein|me|se))?\b"""), " ")
+            text.replace(Regex("""\bwhatsapp(?:\s+(?:par|per|pe|mein|me|se))?\b"""), " ")
         )
 
         if (HW_OPEN.matches(h)) {
@@ -393,6 +407,12 @@ object CommandProcessor {
         }
 
         HW_SAY.matchEntire(h)?.let {
+            return WhatsAppActions.message(
+                context, contactName(it.groupValues[1]), sentence(it.groupValues[2])
+            )
+        }
+
+        HW_SAY_END.matchEntire(h)?.let {
             return WhatsAppActions.message(
                 context, contactName(it.groupValues[1]), sentence(it.groupValues[2])
             )
@@ -427,7 +447,10 @@ object CommandProcessor {
         query: String
     ): CommandResult {
 
-        val wanted = query.trim()
+        // "confess my love song" -> "confess my love"
+        val trimmed = query.trim()
+        val wanted = if (trimmed in GENERIC_MUSIC) trimmed
+        else trimmed.replace(Regex("""\s+(?:song|gana|gaana)$"""), "")
 
         if (wanted in GENERIC_MUSIC) {
 
@@ -445,6 +468,26 @@ object CommandProcessor {
         }
 
         return AppActions.spotifyPlay(context, wanted)
+    }
+
+    // ---------- YouTube ----------
+
+    private fun playOnYouTube(context: Context, query: String): CommandResult {
+        val wanted = query.trim()
+        val searched = AppActions.search(context, "youtube", wanted)
+        if (!searched.success) return searched
+
+        val service = VaniAccessibilityService.instance
+            ?: return ok("I opened YouTube results for $wanted. Turn on VANI in Accessibility and I can play it for you.")
+
+        // results take a while to load, so keep trying for a few seconds
+        val deadline = System.currentTimeMillis() + 9000
+        Thread.sleep(2000)
+        while (System.currentTimeMillis() < deadline) {
+            if (service.clickYouTubeVideo(1)) return ok("Okay, playing $wanted on YouTube.")
+            Thread.sleep(700)
+        }
+        return ok("I opened YouTube results for $wanted. Please tap the video.")
     }
 
     // ---------- Music and video buttons ----------
